@@ -33,17 +33,19 @@ interface UseComboboxOptions {
 ```ts
 interface ComboboxStore {
   // Dropdown state
-  dropdownOpened: boolean;
+  dropdownOpened: boolean;               // current render value
+  isDropdownOpened(): boolean;           // latest value, safe inside callbacks and timeouts
   openDropdown(eventSource?: 'keyboard' | 'mouse' | 'unknown'): void;
   closeDropdown(eventSource?: 'keyboard' | 'mouse' | 'unknown'): void;
   toggleDropdown(eventSource?: 'keyboard' | 'mouse' | 'unknown'): void;
 
   // Option keyboard navigation
-  selectedOptionIndex: number;
-  getSelectedOptionIndex(): number;       // -1 when nothing is selected
+  getSelectedOptionIndex(): number;       // -1 when nothing is selected (9.x also had a `selectedOptionIndex` field, removed)
+  getSelectedOptionId(): string | null;   // id of the highlighted option element
   selectOption(index: number): void;
   selectActiveOption(): string | null;   // highlight the option with `active` prop (first option if none)
   selectFirstOption(): string | null;    // highlight the first option that is not disabled
+  selectLastOption(): string | null;
   selectNextOption(): string | null;
   selectPreviousOption(): string | null;
   resetSelectedOption(): void;
@@ -62,11 +64,19 @@ interface ComboboxStore {
   targetRef: React.RefObject<HTMLElement | null>;
   focusSearchInput(): void;
   focusTarget(): void;
+
+  // Options list
+  getListId(): string | null;            // id of Combobox.Options, for aria-controls (9.x: `listId` field)
 }
 ```
 
 "Selected" option means the option highlighted by keyboard navigation (`data-combobox-selected`),
 not the option that holds the current value.
+
+The store object changes identity only when `dropdownOpened` changes, so it is safe as a
+`useEffect` dependency. `onDropdownOpen` and `onDropdownClose` always call the latest function
+you passed, which is why `useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() })`
+works although `combobox` is assigned after the call.
 
 ### useVirtualizedCombobox
 
@@ -88,7 +98,8 @@ useVirtualizedCombobox({
 The store only moves the index. You render the highlight (`selected` prop on `Combobox.Option`),
 scroll the list (in `setSelectedOptionIndex`) and handle clicks (`onClick` on the option).
 DOM-based helpers (`selectActiveOption`, `selectFirstOption`, `updateSelectedOptionIndex`) do not
-apply: set the index in your state instead. Full example in patterns.md.
+apply: set the index in your state instead. Button-target typeahead is off, because only the
+rendered options are known. Full example in patterns.md.
 
 ---
 
@@ -120,7 +131,8 @@ apply: set the index in your state instead. Full example in patterns.md.
   targetType="input"          // 'button' | 'input', default: 'input'
   withKeyboardNavigation      // boolean, default: true
   withAriaAttributes          // boolean, default: true
-  withExpandedAttribute       // boolean, default: false — adds role="combobox" and aria-expanded
+  withExpandedAttribute       // boolean, default: true — role="combobox", aria-expanded and, on input
+                              // targets, aria-autocomplete="list"; set false to remove them (9.x: default false)
   autoComplete="off"          // string
   refProp="ref"               // prop name used to pass the ref to the child
 >
@@ -130,8 +142,11 @@ apply: set the index in your state instead. Full example in patterns.md.
 
 While the dropdown is open the target element has the `data-expanded` attribute (unless `withAriaAttributes={false}`): use it to style the open state.
 
-Use `targetType="button"` when the trigger is a button: Space and Enter open the dropdown.
-With the default `input` type they do not.
+Use `targetType="button"` when the trigger is a button: Space and Enter open the dropdown, Home
+and End highlight the first and last option while it is open, and typed characters highlight the
+first option whose text starts with them (typeahead; opens the dropdown when closed). With the
+default `input` type none of this applies, the user types into the input. 9.x: button targets
+only handle Space and Enter.
 
 ### Combobox.DropdownTarget
 Marks the element used for dropdown positioning when separate from the keyboard events target. Used together with `Combobox.EventsTarget` in multi-select/pills patterns.
@@ -154,6 +169,25 @@ Use `hidden` to hide the dropdown without unmounting it, for example when there 
   {/* Combobox.Option or Combobox.Group elements */}
 </Combobox.Options>
 ```
+
+### Combobox.ScrollArea
+`ScrollArea.Autosize` preconfigured for dropdowns (same component as `Popover.ScrollArea`):
+`type="scroll"`, a 4px scrollbar placed at the edge of the dropdown while the content keeps the
+dropdown padding, like the `Select` dropdown. Wrap `Combobox.Options` with it and set `mah`:
+
+```tsx
+<Combobox.Dropdown>
+  <Combobox.ScrollArea mah={220} viewportProps={{ tabIndex: -1 }}>
+    <Combobox.Options>{options}</Combobox.Options>
+  </Combobox.ScrollArea>
+</Combobox.Dropdown>
+```
+
+Accepts all `ScrollArea.Autosize` props (`viewportRef`, `viewportProps`, `scrollbarSize`,
+`onScrollPositionChange`) plus `offsetScrollbars` (default `true`: content never goes under the
+scrollbar). `viewportProps={{ tabIndex: -1 }}` keeps the viewport out of the Tab order.
+A plain `mah` on `Combobox.Options` gives native scrollbars instead.
+9.x: no `Combobox.ScrollArea`, use `<ScrollArea.Autosize mah={220} type="scroll">` inside `Combobox.Options`.
 
 ### Combobox.Option
 ```tsx
@@ -268,14 +302,14 @@ Default styles use `:where()` selectors with zero specificity, so a plain class 
 
 | Element | Default styles |
 |---|---|
-| `dropdown` | `padding: var(--combobox-padding)` (4px). Border, background, radius and shadow come from Popover: set them with the `radius` and `shadow` props or in CSS |
+| `dropdown` | `padding: var(--combobox-padding)` (4px). Border, background, radius and shadow come from Popover: set them with the `radius` and `shadow` props or in CSS. The background is the page surface (`--mantine-color-surface-page`): in dark mode the dropdown is as dark as the page and stands out by border and shadow (9.x: lighter `dark-6` background) |
 | `option` | `padding: var(--combobox-option-padding)`, `font-size: var(--combobox-option-fz)`, `border-radius: var(--mantine-radius-default)`, transparent background, pointer cursor |
 | `option[data-combobox-selected]` | `background-color: var(--mantine-primary-color-filled)`, white text |
-| `option[data-combobox-disabled]` | `opacity: 0.35`, `cursor: not-allowed` |
-| `option:hover` (not selected, not disabled) | light: `var(--mantine-color-gray-0)`, dark: `var(--mantine-color-dark-7)` |
+| `option[data-combobox-disabled]` | `opacity: var(--mantine-disabled-opacity)` (0.5, from `theme.disabledOpacity`; 9.x: `0.35`), `cursor: not-allowed` |
+| `option:hover` (not selected, not disabled) | `background-color: var(--mantine-color-hover)` (light `gray-0`, dark `dark-6`; 9.x: `gray-0` / `dark-7`) |
 | `option[data-combobox-active]` | no styles |
-| `header`, `footer` | option padding and font size, negative inline margins that cancel the dropdown padding, 1px border on the side facing the options |
-| `groupLabel` | dimmed, 85% of option font size, a line after the text |
+| `header`, `footer` | option padding and font size, negative inline margins that cancel the dropdown padding, 1px `var(--mantine-color-border)` border on the side facing the options |
+| `groupLabel` | dimmed, medium weight, 85% of option font size, a `var(--mantine-color-divider)` line after the text |
 | `empty` | centered, dimmed, option padding |
 
 `size` (`xs` to `xl`) sets `--combobox-option-fz` to the theme font size and `--combobox-option-padding`

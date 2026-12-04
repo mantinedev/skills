@@ -60,6 +60,9 @@ import {
   rem,
   em,
   getThemeColor,
+  alpha, // derive colors from oklch() shades and var() references
+  darken,
+  lighten,
 
   // Theme
   useMantineTheme, // theme object inside a component body
@@ -197,7 +200,7 @@ Returns a `getStyles` function that provides `className` and `style` for each St
 useStyles<Payload extends FactoryPayload>(input: {
   name: string | (string | undefined)[]; // component name(s). With an array, theme classNames, styles and vars of
                                          // every name are applied in order and each name gets a static class
-                                         // (mantine-Surface-root mantine-Panel-root)
+                                         // (mantine-Tile-root mantine-Panel-root)
   classes: Record<string, string>; // CSS module classes object
   props: Payload['props'];
   stylesCtx?: Payload['ctx'];    // optional context for styles/vars resolvers
@@ -416,6 +419,10 @@ The same holds for `vars` in the theme and in props: a key that is `undefined` k
 `getSize(undefined)` returns `undefined`, but `getRadius(undefined)` returns `'var(--mantine-radius-default)'`:
 use `radius === undefined ? undefined : getRadius(radius)` when the CSS has its own fallback.
 
+`theme.colors.blue[6]` and the `--mantine-color-*` variables are `oklch()` strings (9.x: hex). Use
+them as CSS values; to derive a color call `alpha(color, 0.5)`, `darken` or `lighten` from
+`@mantine/core`, which accept `oklch()` and `var()` input. Do not parse them as hex.
+
 ---
 
 ## Static properties
@@ -515,23 +522,47 @@ The project CSS goes through `postcss-preset-mantine`, which adds:
 
 ```css
 .root {
-  /* value for light scheme, value for dark scheme */
-  background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+  background-color: var(--mantine-color-surface-panel);
+  border: 1px solid var(--mantine-color-border);
   padding: rem(12px); /* px to rem that follows theme.scale */
+  /* value for light scheme, value for dark scheme, for colors without a semantic variable */
+  color: light-dark(var(--mantine-color-blue-9), var(--mantine-color-blue-1));
 
   @mixin hover {
     /* :hover on devices with a pointer, :active on touch devices */
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+    background-color: var(--mantine-color-hover);
   }
 
   &[data-active] { /* attributes from the mod prop */ }
+
+  &:disabled,
+  &[data-disabled] {
+    opacity: var(--mantine-disabled-opacity);
+  }
 }
 ```
 
-Theme variables that follow the color scheme by themselves: `--mantine-color-body` (page background),
-`--mantine-color-text`, `--mantine-color-dimmed`, `--mantine-color-default-border`,
-`--mantine-primary-color-filled`, `--mantine-primary-color-light`, `--mantine-color-{name}-filled`,
-`--mantine-color-{name}-light`, `--mantine-color-{name}-light-color`.
+Semantic variables follow the color scheme by themselves, prefer them to `gray-N` / `dark-N` pairs:
+`--mantine-color-surface-page` (page, modals and dropdowns, also `--mantine-color-body`),
+`--mantine-color-surface-panel` and `--mantine-color-surface-panel-2` (cards, nested cards),
+`--mantine-color-surface-input` and `--mantine-color-border-input` (inputs and other editable fields),
+`--mantine-color-surface-sunken`, `--mantine-color-surface-muted` (code), `--mantine-color-border`,
+`--mantine-color-border-subtle`, `--mantine-color-border-strong`, `--mantine-color-hover`,
+`--mantine-color-active`, `--mantine-color-selected`, `--mantine-color-track`, `--mantine-color-text`,
+`--mantine-color-text-muted` (same as `--mantine-color-dimmed`), `--mantine-color-focus-ring`,
+`--mantine-color-neutral-0` to `--mantine-color-neutral-9` (a gray ladder that flips with the scheme),
+`--mantine-color-default-border`, `--mantine-primary-color-filled`, `--mantine-primary-color-light`,
+`--mantine-color-{name}-filled`, `--mantine-color-{name}-light`, `--mantine-color-{name}-light-color`.
+9.x: only the last five and `--mantine-color-body`, `--mantine-color-text`, `--mantine-color-dimmed`
+exist; use `light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))` pairs instead.
+
+Disabled elements keep their colors and get `opacity: var(--mantine-disabled-opacity)`
+(`theme.disabledOpacity`). 9.x: `--mantine-color-disabled` background and
+`--mantine-color-disabled-color` text, both removed in 10.x.
+
+Use `Paper` as the root of a container that supports `radius`, `shadow` and `withBorder`:
+`<Paper {...getStyles('root')} {...others} />`. It uses the page background; set
+`background-color: var(--mantine-color-surface-panel)` on the root for a raised panel in 10.x.
 
 The `vars` prop and `vars` in the theme are functions: `vars={(theme, props) => ({ root: { '--my-ring': 'hotpink' } })}`.
 A variable that is declared in the `Factory` `vars` type but never set by the resolver is fine: give

@@ -491,22 +491,24 @@ HintInput.classes = classes;
 
 ## Components that share theme configuration
 
-For a family built on one visual base (`Surface`, and `Panel` and `Callout` on top of it), pass the
+For a family built on one visual base (`Tile`, and `Panel` and `Callout` on top of it), pass the
 base name before the component's own name to both hooks:
 
 ```tsx
-const props = useProps(['Surface', 'Panel'], defaultProps, _props);
+const props = useProps(['Tile', 'Panel'], defaultProps, _props);
 
 const getStyles = useStyles<PanelFactory>({
-  name: ['Surface', 'Panel'],
+  name: ['Tile', 'Panel'],
   classes, props, className, style, classNames, styles, unstyled, vars, attributes, varsResolver,
 });
 ```
 
-- Theme `defaultProps` for `Surface` apply to `Panel`; `Panel`'s own theme entry and props passed by
+- Theme `defaultProps` for `Tile` apply to `Panel`; `Panel`'s own theme entry and props passed by
   the caller win over them.
-- Theme `classNames`, `styles` and `vars` for `Surface` selectors apply to the same selectors of
-  `Panel`, and the root gets both static classes (`mantine-Surface-root mantine-Panel-root`).
+- Theme `classNames`, `styles` and `vars` for `Tile` selectors apply to the same selectors of
+  `Panel`, and the root gets both static classes (`mantine-Tile-root mantine-Panel-root`).
+- The base name must not be a Mantine component name (`Paper`, `Card`): the theme entry of that
+  component would apply to the family.
 - Each component keeps its own `extend` and `withProps`.
 - Share the look by putting the base rules in one CSS module and adding its class to each
   component's root class (`classes: { ...panelClasses, root: `${base.root} ${panelClasses.root}` }`),
@@ -524,7 +526,7 @@ colors) into a Mantine-style one:
 3. Each static inline style object becomes a class in the CSS module and a selector in `stylesNames`; render the element with `getStyles('selector')`.
 4. Each style value computed from props becomes a CSS variable set in the vars resolver and read in CSS (`width: var(--stack-size)`).
 5. Size maps (`{ small: 24, medium: 36 }`) become token variables in CSS selected with `getSize(size, 'stack-size')`; boolean look props (`rounded`) become the Mantine prop (`radius` with `getRadius`).
-6. Hard-coded colors become theme variables or `light-dark()`; a color prop becomes `color` resolved with `getThemeColor` or `theme.variantColorResolver`.
+6. Hard-coded colors become semantic theme variables (`--mantine-color-surface-panel`, `--mantine-color-border`, `--mantine-color-hover`) or `light-dark()`; a color prop becomes `color` resolved with `getThemeColor` or `theme.variantColorResolver`; a gray disabled look becomes `opacity: var(--mantine-disabled-opacity)`.
 7. State kept only for styling (hovered, expanded) becomes CSS (`:hover`, `:focus-within`) or a `mod` data attribute.
 8. Keep `className`, `style` and the remaining props flowing to the root: `<Box {...getStyles('root')} {...others} />`.
 

@@ -12,7 +12,7 @@ description: >
 
 # Mantine Custom Components Skill
 
-Written for Mantine 9.x.
+Written for Mantine 10.x. Upgrading code written for 9.x: see [Coming from 9.x](#coming-from-9x).
 
 ## Component template
 
@@ -122,7 +122,8 @@ For colors that follow the theme, resolve them in the vars resolver with
 `theme.variantColorResolver({ color: color || theme.primaryColor, theme, variant: variant || 'filled', autoContrast })`
 — it returns `background`, `hover` and `color` as colors and `border` as a full `border` shorthand value
 (`1px solid transparent`). It knows the variants `filled`, `light`, `outline`, `subtle`, `transparent`, `white` and
-`default`; `autoContrast: undefined` falls back to `theme.autoContrast`. For a single color use
+`default`; `autoContrast: undefined` falls back to `theme.autoContrast`, which is `true` by default
+(9.x: `false`), so `filled` text is black on light colors. For a single color use
 `getThemeColor(color, theme)`: it accepts `'blue'`, `'teal.7'` and CSS colors.
 
 ```css
@@ -185,6 +186,19 @@ const theme = createTheme({
 
 In `theme.components`, sub-components are registered without the dot: `MyCardSection: MyCard.Section.extend({ defaultProps })`.
 
+## Coming from 9.x
+
+- `--mantine-color-*` variables and `theme.colors` shades are `oklch()` strings, not hex. Use them
+  as CSS values only; `alpha`, `darken` and `lighten` from `@mantine/core` accept them.
+- `theme.autoContrast` defaults to `true`: `theme.variantColorResolver` returns black text for light
+  `filled` colors unless the component passes `autoContrast: false`.
+- Panel backgrounds and borders use semantic variables (`--mantine-color-surface-panel`,
+  `--mantine-color-border`, `--mantine-color-hover`, `--mantine-color-neutral-N`) instead of
+  `light-dark()` pairs of `gray-N` / `dark-N`. The dark scheme is darker, so retest `dark-N` choices.
+- A disabled look is `opacity: var(--mantine-disabled-opacity)`. `--mantine-color-disabled`,
+  `--mantine-color-disabled-color` and `--mantine-color-disabled-border` are removed.
+- Focus rings use `--mantine-color-focus-ring`; override it, not the primary filled color.
+
 ## References
 
 Read the part that matches the task before writing code:
@@ -198,4 +212,3 @@ If the references do not cover what you need, do not guess:
 
 - If the Mantine MCP server (`@mantine/mcp-server`) is connected, use `search_docs`, `get_item_doc` and `get_api`
 - Otherwise fetch `https://mantine.dev/llms.txt` and open the Styles API, variants and sizes, and custom components pages
-
